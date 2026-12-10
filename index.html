@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bewegte Pause</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Archivo+Narrow:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig-sportlich, wie eine Trainingskarte in der Umkleide
+   IDEA: Stufenkarten wie Spielkarten, danach eine Stoppuhr
+   PICTURE: großer Zeitring in der Farbe der Übungsart
+   COLOUR/TYPE: tiefes Blauschwarz, Türkis / Ocker / Karmin je Stufe; Archivo
+   LAYOUT: eine Spalte bis 860px, Karten nebeneinander, Timer zentral */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f4,#0c1015);--card:light-dark(#fff,#151b23);--line:light-dark(#d5dbe2,#26303c);--ink:light-dark(#121820,#e8edf2);--mute:light-dark(#5b6673,#8a96a4);
+--t0:#17c3c9;--t1:#c99a3c;--t2:#c23a4b;--akt:#7d8cff;--mob:#17c3c9;--kraft:#e0703a;--dehn:#5cc27a;--ent:#b58cf0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,sans-serif;font-weight:900;margin:0;line-height:1.05;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:8px;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--card)}
+button:focus-visible,input:focus-visible+span{outline:2px solid var(--t0);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:24px max(4vw,16px) 64px}
+.fg line,.fg .tr{stroke:var(--k);stroke-width:6;stroke-linecap:round;fill:none}.fg .far{opacity:.42}.fg .ft{stroke-width:4}
+.hd{fill:var(--k)}.ey{fill:var(--card)}.fg .bd{stroke:var(--ink);stroke-width:1.6;stroke-dasharray:3 2}
+.gr{stroke:var(--line);stroke-width:1.5}.pp,.ph{stroke:var(--mute);fill:none;stroke-width:2.5;stroke-linecap:round}.ph{stroke-width:1}.pm{fill:var(--line)}.pw{fill:var(--line);opacity:.55}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:28px}
+header h1{font-size:clamp(32px,6vw,44px);letter-spacing:.01em}
+.sub{color:var(--mute);font-size:14px}
+.stats{display:flex;gap:18px;font-size:14px;color:var(--mute)}.stats b{color:var(--ink);font-size:20px;display:block;line-height:1}
+</style>
+<header>
+  <div><h1>Bewegte Pause</h1><div class="sub" id="sub"></div></div>
+  <div class="stats"><div><b id="stStreak">0</b>Tage am Stück</div><div><b id="stTotal">0</b>Pausen gesamt</div></div>
+</header>
+
+<!-- STUFENWAHL -->
+<style>
+#vPick h2,#vPlan h2{font-size:clamp(26px,4.5vw,34px)}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 18px}
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:640px){.tiers{grid-template-columns:minmax(0,1fr)}}
+.tier{position:relative;text-align:left;padding:0;border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);min-height:0;display:flex;flex-direction:column}
+.tier[aria-pressed=true]{border-color:var(--c)}
+.tier .top{background:var(--c);color:#0c1015;padding:14px 16px 12px;font:700 22px/1 "Archivo Narrow",sans-serif;letter-spacing:.06em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.tier .tag{font:700 11px/1 Archivo;background:#0c1015;color:var(--c);padding:4px 7px;border-radius:4px;letter-spacing:.04em;visibility:hidden}
+.tier[aria-pressed=true] .tag{visibility:visible}
+.tier .body{padding:14px 16px 18px}
+.tier .min{font-size:52px;font-weight:900;line-height:1}.tier .min small{font-size:14px;color:var(--mute);font-weight:700;margin-left:6px}
+.tier .desc{color:var(--mute);font-size:14px;margin-bottom:6px}
+.meter{display:grid;grid-template-columns:7.5em 1fr;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin-top:6px}
+.meter i{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.meter i::after{content:"";display:block;height:100%;width:var(--w);background:var(--c)}
+.equip{margin:18px 0 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.equip>span{font-size:14px;color:var(--mute);margin-right:4px}
+.chk{position:relative}.chk input{position:absolute;opacity:0}
+.chk span{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
+.chk span::before{content:"";width:16px;height:16px;border:2px solid var(--mute);border-radius:4px}
+.chk input:checked+span::before{background:var(--t0);border-color:var(--t0);box-shadow:inset 0 0 0 2px var(--card)}
+.big{width:100%;margin-top:22px;min-height:58px;background:var(--c,var(--t0));border:0;color:#0c1015;font:700 20px/1 "Archivo Narrow",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+</style>
+<section id="vPick">
+  <h2>Wie viel heute?</h2>
+  <p class="hint">Deine Wahl bleibt gespeichert und lässt sich jederzeit ändern.</p>
+  <div class="tiers" id="tiers"></div>
+  <div class="equip"><span>Vorhanden:</span>
+    <label class="chk"><input type="checkbox" id="eqMat"><span>Bodenmatte</span></label>
+    <label class="chk"><input type="checkbox" id="eqBand"><span>Gymnastikband</span></label>
+  </div>
+  <button class="big" id="toPlan">Plan ansehen</button>
+</section>
+
+<!-- PLAN -->
+<style>
+#vPlan h2 span{color:var(--mute);font-weight:500}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px}
+.go{background:var(--c);border-color:var(--c);color:#0c1015;font-weight:700}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.item{display:grid;grid-template-columns:30px 104px minmax(0,1fr);align-items:start;gap:12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--k);border-radius:10px;padding:14px 16px 14px 10px}
+.thumb{background:#1a212b;border-radius:10px;aspect-ratio:1;overflow:hidden}.thumb img{display:block;width:100%;height:100%;object-fit:contain}
+.sb{font-size:11px;letter-spacing:.04em;color:var(--mute);margin:-4px 0 6px}
+@media(max-width:560px){.item{grid-template-columns:22px 76px minmax(0,1fr);gap:10px}.item p{display:none}}
+.item .n{font-weight:900;font-size:20px;color:var(--mute);text-align:center}
+.item h3{font-size:17px;font-weight:700;margin-bottom:6px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;font-size:12px}
+.pill{padding:2px 8px;border-radius:4px;border:1px solid var(--line);white-space:nowrap}.pill.k{background:var(--k);border-color:var(--k);color:#0c1015;font-weight:700}
+.item p{margin:0;font-size:15px;color:var(--mute)}
+.foot{color:var(--mute);font-size:13px;margin-top:16px}
+</style>
+<section id="vPlan" hidden>
+  <h2 id="planH"></h2>
+  <div class="bar">
+    <button id="back">Stufe wechseln</button>
+    <button id="reroll">Neu würfeln</button>
+    <button class="go" id="start">Los geht's</button>
+  </div>
+  <ol class="list" id="list"></ol>
+  <p class="foot">Der Plan wird jeden Tag neu gemischt und bevorzugt Übungen, die lange nicht dran waren.</p>
+</section>
+
+<!-- TRAINING -->
+<style>
+#vRun{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px clamp(16px,4vw,32px) 24px}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.stage{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:center;margin-top:10px}
+.figbox{background:#1a212b;border-radius:14px;aspect-ratio:1;overflow:hidden;max-height:360px}.figbox img{display:block;width:100%;height:100%;object-fit:contain}
+
+.ring{position:relative;width:100%;max-width:280px;aspect-ratio:1;margin:0 auto;container-type:inline-size}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:14}.ring .bgc{stroke:var(--line)}.ring .fg{stroke:var(--k);stroke-linecap:round;transition:stroke-dashoffset .3s linear}
+.ring .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .ph{font:700 clamp(9px,5cqw,13px)/1 "Archivo Narrow",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--k)}
+.ring .tm{font-size:25cqw;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.05}
+.ring .sd{font-size:clamp(10px,4.6cqw,14px);max-width:64cqw;margin:0 auto;line-height:1.25;color:var(--mute);min-height:1.4em}
+.ready .fg{stroke:var(--mute)}
+.segs{display:flex;gap:4px;margin:14px 0 18px}.segs i{flex:1;height:5px;border-radius:3px;background:var(--line)}.segs i.d{background:var(--mute)}.segs i.c{background:var(--k)}
+#rName{font-size:clamp(24px,4.5vw,32px)}
+#rMeta{font-size:13px;color:var(--mute);margin:4px 0 10px}
+#rDesc{margin:0 0 8px;max-width:62ch}#rTip{margin:0;color:var(--mute);font-style:italic;font-size:15px}
+.ctrl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:20px}
+.ctrl .pri{background:var(--k);border-color:var(--k);color:#0c1015;font-weight:700}
+@media(max-width:520px){.ctrl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.quit{margin-top:10px;width:100%;background:none;color:var(--mute)}
+.next{font-size:14px;color:var(--mute);margin-top:14px}
+@keyframes pulse{50%{transform:scale(1.04)}}.flash{animation:pulse .5s 2}
+</style>
+<section id="vRun" hidden>
+  <div class="rh"><span id="rPos"></span><span class="pill k" id="rCat"></span></div>
+  <div class="stage"><div class="figbox" id="figbox"></div><div class="ring" id="ring"><svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="52"/><circle class="fg" id="arc" cx="60" cy="60" r="52"/></svg>
+    <div class="mid"><div class="ph" id="rPh"></div><div class="tm" id="rTm">0:00</div><div class="sd" id="rSd"></div></div></div></div>
+  <div class="segs" id="segs"></div>
+  <h2 id="rName"></h2>
+  <div id="rMeta"></div>
+  <p id="rDesc"></p><p id="rTip"></p>
+  <div class="next" id="rNext"></div>
+  <div class="ctrl">
+    <button id="prev">Zurück</button><button id="pause">Pause</button><button id="skip">Überspringen</button><button class="pri" id="ready">Bereit</button>
+  </div>
+  <button class="quit" id="quit">Abbrechen</button>
+</section>
+
+<!-- FERTIG -->
+<style>
+#vDone{text-align:center;padding:40px 16px}
+#vDone h2{font-size:clamp(36px,7vw,52px);margin-bottom:10px}
+#vDone p{color:var(--mute);margin:0 auto 22px;max-width:44ch}
+</style>
+<section id="vDone" hidden>
+  <h2>Geschafft!</h2>
+  <p id="dTxt"></p>
+  <button class="big" id="home" style="max-width:360px">Zurück zum Start</button>
+</section>
+
+</div>
+
+<script>
+{
+const PHN={an:'Ankommen',ob:'Beweglichkeit Nacken, Schultern, BWS',un:'Beweglichkeit Hüfte und Beine',kr:'Kräftigung',de:'Dehnen',ab:'Abschluss'};
+const CAT={akt:'Aktivierung',mob:'Mobilität',kraft:'Kräftigung',dehn:'Dehnung',ent:'Entspannung'};
+const TIERS=[
+ {n:'Original',d:'Kein Schweiß',min:15,m:[30,15,35],tpl:{an:1,ob:2,un:2,kr:3,de:2,ab:1},mk:'o'},
+ {n:'Intensiv',d:'Etwas Schweiß',min:20,m:[65,55,70],tpl:{an:1,ob:2,un:2,kr:6,de:2,ab:1},mk:'i'},
+ {n:'Albtraum',d:'Lächerlich viel Schweiß',min:30,m:[100,100,100],tpl:{an:2,ob:3,un:3,kr:8,de:3,ab:1},mk:'a'}];
+// Übungskatalog von bewegte-pause.fly.dev (Texte, Tipps und Bilder)
+const EX=[{"id":"haltungs-reset","n":"Haltungs-Reset an der Wand","c":"akt","p":"an","d":55,"s":false,"need":"Wand oder Türrahmen","mat":false,"band":false,"sub":"BRUSTWIRBELSÄULE · STEHEND · WAND ODER TÜRRAHMEN","t":"Mit Hinterkopf, Schulterblättern und Gesäß an die Wand. Kinn leicht zurück, Lendenwirbelsäule sanft annähern. Position halten und ruhig weiteratmen.","tip":"Das ist die Haltung, die du danach mit an den Schreibtisch nimmst.","m":"oia"},{"id":"nacken-nicken","n":"Feines Kopfnicken","c":"mob","p":"ob","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND","t":"Kinn ganz leicht Richtung Kehle ziehen, als würdest du ein Ja andeuten. Kleine, langsame Nicker im Atemtakt, bis die Zeit abgelaufen ist. Der Rest des Kopfes bleibt ruhig.","tip":"Trainiert die tiefen Nackenmuskeln – bewusst winzige Bewegung.","m":"oia"},{"id":"brustoeffnung-tuerrahmen","n":"Brustöffnung am Türrahmen","c":"dehn","p":"de","d":80,"s":true,"need":"Wand oder Türrahmen","mat":false,"band":false,"sub":"BRUSTWIRBELSÄULE · STEHEND · WAND ODER TÜRRAHMEN","t":"Unterarm auf Schulterhöhe an den Türrahmen legen, Ellenbogen 90 Grad. Einen kleinen Schritt vorwärts, Oberkörper leicht wegdrehen und halten. Beim Signal die Seite wechseln.","tip":"Dehnung vorn an der Brust, nicht in der Schulter.","m":"oia"},{"id":"beinkreisen-stehend","n":"Bein kreisen im Stand","c":"mob","p":"un","d":60,"s":true,"need":"Tisch","mat":false,"band":false,"sub":"BEINE · STEHEND · TISCH","t":"Eine Hand auf die Tischkante, auf einem Bein stehen. Das freie Bein locker kreisen lassen, nach der Hälfte der Zeit die Richtung wechseln. Beim Signal die Seite wechseln.","tip":"Das Becken bleibt ruhig, nur das Bein bewegt sich.","m":"oia"},{"id":"wadendehnung-wand","n":"Wadendehnung an der Wand","c":"dehn","p":"de","d":80,"s":true,"need":"Wand oder Türrahmen","mat":false,"band":false,"sub":"BEINE · STEHEND · WAND ODER TÜRRAHMEN","t":"Hände an die Wand, ein Bein weit nach hinten, Ferse am Boden, Bein gestreckt. Halten. Nach der Hälfte das Knie leicht beugen für die tiefe Wade. Beim Signal die Seite wechseln.","tip":"Ferse bleibt unten, Fuß zeigt geradeaus.","m":"oai"},{"id":"standwaage","n":"Standwaage","c":"kraft","p":"kr","d":80,"s":true,"need":"","mat":false,"band":false,"sub":"RUMPF · STEHEND","t":"Auf einem Bein stehen, Oberkörper nach vorn neigen, das freie Bein nach hinten strecken, bis Rumpf und Bein eine Linie bilden. Langsam zurück und wiederholen. Beim Signal die Seite wechseln.","tip":"Blick zum Boden, Hüfte bleibt waagerecht.","m":"o"},{"id":"nacken-isometrie","n":"Nacken-Isometrie","c":"kraft","p":"kr","d":75,"s":false,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND","t":"Die Hand ist der Widerstand: Der Kopf drückt, die Hand hält dagegen, bewegen tut sich nichts. Erst die Handfläche an der Stirn, dann an der rechten Schläfe, an der linken Schläfe, zuletzt beide Hände am Hinterkopf. Je Richtung fünf Sekunden drücken, lösen, weiteratmen — reihum, bis die Zeit abgelaufen ist.","tip":"Schultern bleiben unten, Kiefer locker.","m":"o"},{"id":"wandliegestuetz","n":"Liegestütz an der Wand","c":"kraft","p":"kr","d":55,"s":false,"need":"Wand oder Türrahmen","mat":false,"band":false,"sub":"ARME & HÄNDE · STEHEND · WAND ODER TÜRRAHMEN","t":"Hände schulterbreit an die Wand, Körper in einer Linie. Langsame Liegestütze im gleichmäßigen Takt. Je weiter die Füße von der Wand weg stehen, desto schwerer.","tip":"Rumpf bleibt fest, Hüfte hängt nicht durch.","m":"o"},{"id":"wandengel-kraft","n":"Schulterdrücken an der Wand","c":"kraft","p":"kr","d":55,"s":false,"need":"Wand oder Türrahmen","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · STEHEND · WAND ODER TÜRRAHMEN","t":"Rücken und Arme im W an der Wand. Unterarme und Handrücken fest gegen die Wand drücken, fünf Sekunden halten, lösen. Im Wechsel weiter, bis die Zeit abgelaufen ist.","tip":"Kräftigt genau die Muskeln, die beim Sitzen einschlafen.","m":"o"},{"id":"huefte-aussen-stand","n":"Äußere Hüfte im Stand dehnen","c":"dehn","p":"de","d":60,"s":true,"need":"","mat":false,"band":false,"sub":"HÜFTE · STEHEND","t":"Ein Bein hinter das andere kreuzen, das Becken zur Seite des hinteren Beins schieben und den Oberkörper zur Gegenseite neigen. Halten. Beim Signal die Seite wechseln.","tip":"Der Zug gehört an die Außenseite der Hüfte, nicht in den unteren Rücken.","m":"oia"},{"id":"augen-palmieren","n":"Palmieren","c":"ent","p":"ab","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"AUGEN · SITZEND","t":"Handflächen kurz aneinander reiben, dann locker über die geschlossenen Augen legen, ohne Druck. Dunkel werden lassen und ruhig atmen, bis die Zeit abgelaufen ist.","tip":"Ellenbogen abstützen, damit die Schultern locker bleiben.","m":"oia"},{"id":"ausschuetteln","n":"Ausschütteln","c":"akt","p":"an","d":60,"s":false,"need":"","mat":false,"band":false,"sub":"ATMUNG · STEHEND","t":"Locker hinstellen. Arme, Hände und Schultern ausschütteln, dann die Beine einzeln lockern. Kiefer öffnen, Schultern absacken lassen. Immer weiter, bis die Zeit abgelaufen ist.","tip":"Nichts festhalten – je lockerer, desto besser.","m":"oia"},{"id":"nacken-rotation","n":"Kopfdrehen mit Blickführung","c":"mob","p":"ob","d":70,"s":true,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND","t":"Kopf langsam zur Seite drehen, der Blick führt die Bewegung. Am Endpunkt zwei Atemzüge halten, zurück zur Mitte, wiederholen. Beim Signal die Seite wechseln.","tip":"Schultern bleiben, wo sie sind.","m":"oia"},{"id":"fersen-zehen-wippen","n":"Fersen-Zehen-Wippen","c":"mob","p":"un","d":60,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Locker stehen, langsam auf die Zehenspitzen rollen, kurz halten, dann auf die Fersen kippen. Ruhig weiterwippen, bis die Zeit abgelaufen ist.","tip":"Wadenpumpe – gut gegen schwere Beine.","m":"oia"},{"id":"hamstring-stuhl","n":"Beinrückseite am Stuhl","c":"dehn","p":"de","d":70,"s":true,"need":"Stuhl","mat":false,"band":false,"sub":"BEINE · STEHEND · STUHL","t":"Eine Ferse auf die Stuhlkante, Bein gestreckt, Fußspitze angezogen. Mit geradem Rücken aus der Hüfte nach vorn neigen und halten. Beim Signal die Seite wechseln.","tip":"Lieber wenig Neigung mit geradem Rücken als viel mit rundem.","m":"oai"},{"id":"einbeinstand","n":"Einbeinstand","c":"kraft","p":"kr","d":70,"s":true,"need":"","mat":false,"band":false,"sub":"RUMPF · STEHEND","t":"Auf einem Bein stehen, das andere Knie hüfthoch. Ruhig atmen und halten. Wer sicher steht, schließt die Augen. Beim Signal die Seite wechseln.","tip":"Zehen aktiv in den Boden – das stabilisiert mehr als die Hüfte.","m":"o"},{"id":"kniebeuge-stuhl","n":"Aufstehen ohne Schwung","c":"kraft","p":"kr","d":75,"s":false,"need":"Stuhl","mat":false,"band":false,"sub":"BEINE · STEHEND · STUHL","t":"Vor dem Stuhl stehen, Arme vorgestreckt. In drei Sekunden kontrolliert absetzen, ohne Schwung wieder aufstehen. Im gleichen Takt weiter, bis die Zeit abgelaufen ist.","tip":"Der Weg nach unten ist die eigentliche Übung.","m":"o"},{"id":"nacken-seitneige","n":"Nacken-Seitneige","c":"dehn","p":"de","d":70,"s":true,"need":"Stuhl","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND · STUHL","t":"Eine Hand greift unter den Stuhl oder zieht die Schulter nach unten. Kopf sanft zur Gegenseite neigen und die Dehnung halten. Beim Signal die Seite wechseln.","tip":"Ziehen an der Halsseite, kein Schmerz. Ruhig weiteratmen.","m":"oia"},{"id":"augen-20-20","n":"Blickwechsel nah und fern","c":"ent","p":"ab","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"AUGEN · SITZEND","t":"Im Wechsel: rund 20 Sekunden aus dem Fenster oder an die weiteste Stelle im Raum schauen, dann etwa 5 Sekunden auf den Daumen in Armlänge. So oft, wie die Zeit reicht.","tip":"Entlastet die Augenmuskeln nach Bildschirmarbeit.","m":"oia"},{"id":"schulterblatt-kreisen","n":"Schulterblätter kreisen","c":"mob","p":"ob","d":60,"s":false,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND","t":"Arme hängen lassen. Nur die Schulterblätter bewegen: nach oben, hinten, unten, vorne. Nach der Hälfte der Zeit die Richtung wechseln.","tip":"Arme bleiben passiv – die Bewegung kommt aus dem Rücken.","m":"oia"},{"id":"huefte-kreisen","n":"Hüftkreisen","c":"mob","p":"un","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"HÜFTE · STEHEND","t":"Hände in die Taille, Füße hüftbreit. Becken langsam und groß kreisen, Oberkörper bleibt ruhig. Nach der Hälfte der Zeit die Richtung wechseln.","tip":"Nur das Becken bewegt sich, der Kopf bleibt still im Raum.","m":"oia"},{"id":"seitausfall-mobil","n":"Seitlicher Ausfallschritt","c":"mob","p":"un","d":70,"s":true,"need":"","mat":false,"band":false,"sub":"HÜFTE · STEHEND","t":"Breiter Stand. Gewicht langsam auf ein Bein verlagern, dieses Knie beugt, das andere Bein bleibt gestreckt. Dehnung in der Innenseite spüren, langsam zurück und wiederholen. Beim Signal die Seite wechseln.","tip":"Fußspitzen zeigen nach vorn, Rücken bleibt lang.","m":"iao"},{"id":"handtuch-zug","n":"Isometrischer Rudern-Zug","c":"kraft","p":"kr","d":55,"s":false,"need":"Handtuch","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND · HANDTUCH","t":"Ein Handtuch, einen Gürtel oder einen Schal schulterbreit greifen, Arme vor der Brust. Ellenbogen nach hinten ziehen und gleichzeitig auseinanderziehen, fünf Sekunden halten, lösen. Im Wechsel weiter.","tip":"Schulterblätter in die Gesäßtaschen ziehen.","m":"o"},{"id":"seitneige-kraft","n":"Seitliche Rumpfkräftigung","c":"kraft","p":"kr","d":70,"s":true,"need":"","mat":false,"band":false,"sub":"RUMPF · STEHEND","t":"Aufrecht stehen, Hände am Hinterkopf. Oberkörper langsam zur Seite neigen und kontrolliert zurück in die Mitte. Im Takt wiederholen. Beim Signal die Seite wechseln.","tip":"Nicht nach vorn kippen – die Bewegung bleibt seitlich.","m":"o"},{"id":"knieheben-sitzend","n":"Knieheben im Sitzen","c":"kraft","p":"kr","d":70,"s":true,"need":"Stuhl","mat":false,"band":false,"sub":"RUMPF · SITZEND · STUHL","t":"Aufrecht sitzen, Hände an der Sitzfläche. Ein Knie langsam anheben, ohne den Rücken rundzumachen, drei Sekunden halten, absenken und wiederholen. Beim Signal die Seite wechseln.","tip":"Der Oberkörper bleibt ruhig – nur das Bein arbeitet.","m":"o"},{"id":"tisch-liegestuetz","n":"Liegestütz am Tisch","c":"kraft","p":"kr","d":55,"s":false,"need":"Tisch","mat":false,"band":false,"sub":"ARME & HÄNDE · STEHEND · TISCH","t":"Hände auf eine stabile Tischkante, Füße zurück, Körper gerade. Zwei Sekunden nach unten, eine Sekunde nach oben, im Takt weiter.","tip":"Tisch vorher auf Standfestigkeit prüfen.","m":"o"},{"id":"huefte-beuger-ausfall","n":"Hüftbeuger im Standausfall","c":"dehn","p":"de","d":80,"s":true,"need":"","mat":false,"band":false,"sub":"HÜFTE · STEHEND","t":"Großer Schritt nach hinten. Becken aufrichten, Gesäß des hinteren Beins anspannen, Oberkörper aufrecht. Dehnung vorn in der Hüfte halten. Beim Signal die Seite wechseln.","tip":"Die wichtigste Übung gegen acht Stunden Sitzen. Kein Hohlkreuz.","m":"oia"},{"id":"nacken-abschluss","n":"Nacken lang machen","c":"ent","p":"ab","d":60,"s":true,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND","t":"Kopf zur Seite neigen und den Blick leicht zur Achsel senken. Die Hand liegt ohne Zug auf dem Kopf. Ruhig atmen und halten. Beim Signal die Seite wechseln.","tip":"Nur das Gewicht der Hand, kein aktiver Zug.","m":"oia"},{"id":"bws-extension-lehne","n":"Brustwirbelsäule über die Lehne","c":"mob","p":"ob","d":75,"s":false,"need":"Stuhl","mat":false,"band":false,"sub":"BRUSTWIRBELSÄULE · SITZEND · STUHL","t":"Weit nach hinten rutschen, Hände am Hinterkopf. Obere Wirbelsäule über die Stuhllehne nach hinten strecken, zwei Atemzüge halten, wieder aufrichten. Im Wechsel weiter, bis die Zeit abgelaufen ist.","tip":"Nur der Brustkorb streckt sich – Lendenwirbelsäule nicht ins Hohlkreuz kippen.","m":"oai"},{"id":"wandengel-mobil","n":"Wandengel","c":"mob","p":"ob","d":75,"s":false,"need":"Wand oder Türrahmen","mat":false,"band":false,"sub":"BRUSTWIRBELSÄULE · STEHEND · WAND ODER TÜRRAHMEN","t":"Rücken an der Wand, Arme im W an der Wand. Arme langsam nach oben zum Y schieben und zurück, ohne dass Hände oder Rücken den Kontakt verlieren. Im ruhigen Takt weiter.","tip":"Schwerer als es aussieht. Lieber kleiner Weg mit Kontakt als großer ohne.","m":"oia"},{"id":"rumpfspannung-sitzend","n":"Rumpfspannung im Sitzen","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"RUMPF · SITZEND","t":"Aufrecht sitzen, Hände auf die Knie. Hände drücken auf die Knie, Knie drücken dagegen, Bauch fest. Fünf Sekunden halten, lösen, im Wechsel weiter.","tip":"Weiteratmen, nicht die Luft anhalten.","m":"o"},{"id":"seitneige-stand","n":"Seitneige im Stand","c":"dehn","p":"de","d":70,"s":true,"need":"","mat":false,"band":false,"sub":"BRUSTWIRBELSÄULE · STEHEND","t":"Stand hüftbreit, einen Arm über den Kopf. Oberkörper zur Gegenseite neigen, Flanke lang machen und halten. Beim Signal die Seite wechseln.","tip":"Nicht nach vorne kippen – die Bewegung bleibt in einer Ebene.","m":"oia"},{"id":"zehenstand-halten","n":"Zehenstand halten","c":"kraft","p":"kr","d":45,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Auf die Fußballen hoch und oben halten. Wenn die Waden brennen, kurz absetzen und wieder hoch.","tip":"Optional freihändig – dann trainiert die Balance mit.","m":"o"},{"id":"handgelenke-wecken","n":"Handgelenke wecken","c":"akt","p":"an","d":60,"s":false,"need":"","mat":false,"band":false,"sub":"ARME & HÄNDE · SITZEND","t":"Handgelenke abwechselnd in beide Richtungen kreisen. Zwischendurch die Finger weit spreizen und zur lockeren Faust schließen. Im Wechsel weiter, bis die Zeit abgelaufen ist.","tip":"Gegenprogramm zur Tastatur.","m":"oia"},{"id":"nacken-levator","n":"Nacken hinten seitlich dehnen","c":"dehn","p":"de","d":60,"s":true,"need":"Stuhl","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND · STUHL","t":"Aufrecht sitzen, eine Hand greift unter den Stuhl. Nase Richtung gegenüberliegende Achsel drehen und den Kopf leicht sinken lassen. Halten und ruhig atmen. Beim Signal die Seite wechseln.","tip":"Die Schulter der greifenden Hand bleibt unten.","m":"oia"},{"id":"ausfallschritt-rueck","n":"Ausfallschritt rückwärts","c":"kraft","p":"kr","d":70,"s":true,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Kontrolliert nach hinten steigen, hinteres Knie Richtung Boden senken, wieder aufstellen. Im ruhigen Takt wiederholen. Beim Signal die Seite wechseln.","tip":"Oberkörper aufrecht, vorderes Knie über dem Fuß.","m":"o"},{"id":"atem-4-4","n":"4-4-Atmung","c":"akt","p":"an","d":75,"s":false,"need":"","mat":false,"band":false,"sub":"ATMUNG · SITZEND","t":"Aufrecht sitzen, Füße flach am Boden. Vier Sekunden durch die Nase ein, vier Sekunden aus. Im Takt weiter, bis die Zeit abgelaufen ist.","tip":"Bauch weitet sich, Schultern bleiben unten.","m":"oia"},{"id":"schulter-passthrough","n":"Schulterzug über Kopf","c":"mob","p":"ob","d":40,"s":false,"need":"Handtuch","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · STEHEND · HANDTUCH","t":"Ein Handtuch, einen Gürtel oder einen Schal weit greifen und mit gestreckten Armen langsam über den Kopf nach hinten und wieder nach vorn führen. Im Takt weiter.","tip":"Lieber weiter greifen als die Ellenbogen beugen.","m":"oai"},{"id":"katze-kuh-sitzend","n":"Katze-Kuh im Sitzen","c":"mob","p":"ob","d":70,"s":false,"need":"","mat":false,"band":false,"sub":"BRUSTWIRBELSÄULE · SITZEND","t":"Hände auf den Knien. Einatmen: Brustbein heben, Schulterblätter zusammen, Blick leicht hoch. Ausatmen: Rücken rund, Kinn zur Brust. Im Atemtakt weiter, bis die Zeit abgelaufen ist.","tip":"Bewegung mit dem Atem koppeln, nicht gegen ihn.","m":"oia"},{"id":"wadenheben-einbeinig","n":"Einbeiniges Wadenheben","c":"kraft","p":"kr","d":70,"s":true,"need":"Wand oder Türrahmen","mat":false,"band":false,"sub":"BEINE · STEHEND · WAND ODER TÜRRAHMEN","t":"Auf einem Bein stehen, eine Hand an der Wand zum Ausbalancieren. Langsam auf den Fußballen hoch, oben kurz halten, langsam ablassen. Beim Signal die Seite wechseln.","tip":"Der Weg nach unten dauert so lange wie der nach oben.","m":"io"},{"id":"handgelenk-mobil","n":"Handgelenke kreisen","c":"mob","p":"ob","d":45,"s":false,"need":"","mat":false,"band":false,"sub":"ARME & HÄNDE · SITZEND","t":"Die Finger locker ineinander, die Handgelenke ruhig in beide Richtungen kreisen. Danach die Finger spreizen und wieder zur Faust schließen, im Takt weiter.","tip":"Klein und rund führen, nicht in die Endstellung drücken.","m":"oia"},{"id":"schulter-ueberkreuz","n":"Schulter über Kreuz dehnen","c":"dehn","p":"de","d":70,"s":true,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · STEHEND","t":"Einen Arm gestreckt vor der Brust zur anderen Seite führen, mit dem anderen Unterarm sanft heranziehen. Halten und ruhig atmen. Beim Signal die Seite wechseln.","tip":"Die Schulter bleibt unten, der Oberkörper dreht nicht mit.","m":"oia"},{"id":"trizeps-nacken","n":"Trizeps im Nacken dehnen","c":"dehn","p":"ob","d":60,"s":true,"need":"","mat":false,"band":false,"sub":"ARME & HÄNDE · STEHEND","t":"Einen Arm beugen und die Hand zwischen die Schulterblätter führen, mit der anderen Hand den Ellenbogen sanft nach hinten ziehen. Halten und ruhig atmen. Beim Signal die Seite wechseln.","tip":"Rippen bleiben unten, kein Hohlkreuz.","m":"oia"},{"id":"bauchatmung","n":"Bauchatmung","c":"ent","p":"ab","d":70,"s":false,"need":"","mat":false,"band":false,"sub":"ATMUNG · SITZEND","t":"Eine Hand auf den Bauch, eine auf die Brust. So atmen, dass sich nur die untere Hand bewegt. Ruhig weiter, bis die Zeit abgelaufen ist.","tip":"Kein Zwang – die Bewegung darf klein sein.","m":"oia"},{"id":"marsch-am-platz","n":"Marsch am Platz","c":"akt","p":"an","d":75,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Ruhig am Platz marschieren, Knie hüfthoch, Arme gegengleich mitschwingen. Tempo so wählen, dass Sprechen mühelos bleibt.","tip":"Kreislauf wecken, nicht antreiben.","m":"oia"},{"id":"unterarm-tisch","n":"Handgelenkdehnung am Tisch","c":"dehn","p":"de","d":55,"s":false,"need":"Tisch","mat":false,"band":false,"sub":"ARME & HÄNDE · STEHEND · TISCH","t":"Handflächen auf die Tischkante, Finger zeigen zu dir. Gewicht langsam nach hinten verlagern, bis es in den Unterarmen zieht. Halten, lösen, wiederholen.","tip":"Ellenbogen dürfen leicht gebeugt bleiben.","m":"aoi"},{"id":"sprunggelenk-kreisen","n":"Sprunggelenke kreisen","c":"mob","p":"un","d":70,"s":true,"need":"","mat":false,"band":false,"sub":"BEINE · SITZEND","t":"Einen Fuß anheben und in beide Richtungen kreisen, zwischendurch die Fußspitze strecken und anziehen. Beim Signal die Seite wechseln.","tip":"Pumpt Blut aus den Beinen zurück.","m":"oia"},{"id":"adduktoren-seitausfall","n":"Innenseite im Seitausfall dehnen","c":"dehn","p":"de","d":60,"s":true,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Weiter seitlicher Stand, das Gewicht auf ein Bein verlagern und in die Hocke sinken, das andere Bein bleibt gestreckt. Halten und ruhig atmen. Beim Signal die Seite wechseln.","tip":"Beide Fußsohlen bleiben am Boden, Brustbein hoch.","m":"oia"},{"id":"atem-4-6","n":"Verlängerte Ausatmung","c":"ent","p":"ab","d":75,"s":false,"need":"","mat":false,"band":false,"sub":"ATMUNG · SITZEND","t":"Vier Sekunden durch die Nase ein, sechs Sekunden aus. Im Takt weiter, bis die Zeit abgelaufen ist. Schultern mit jedem Ausatmen weiter sinken lassen.","tip":"Lange Ausatmung schaltet auf Erholung um – gut vor dem nächsten Termin.","m":"oia"},{"id":"quadrizeps-stand","n":"Oberschenkelvorderseite im Stand","c":"dehn","p":"de","d":70,"s":true,"need":"Tisch","mat":false,"band":false,"sub":"BEINE · STEHEND · TISCH","t":"Am Tisch abstützen, eine Ferse zum Gesäß ziehen, Knie zeigt nach unten. Becken aufrichten, Gesäß anspannen und halten. Beim Signal die Seite wechseln.","tip":"Knie bleibt neben dem Standbein, nicht nach vorn wandern.","m":"iao"},{"id":"knie-kreisen","n":"Knie kreisen","c":"mob","p":"un","d":40,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Füße zusammen, Knie leicht gebeugt, Hände auf den Knien. Ruhig in beide Richtungen kreisen, nach der Hälfte der Zeit die Richtung wechseln.","tip":"Kleine Kreise, die Füße bleiben stehen.","m":"ioa"},{"id":"schulterblatt-druecken","n":"Schulterblätter zusammenziehen","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND","t":"Arme seitlich anwinkeln wie ein Kaktus. Schulterblätter fest zusammenziehen und nach unten, fünf Sekunden halten, lösen. Im Wechsel weiter.","tip":"Schultern bleiben unten, Ohren frei.","m":""},{"id":"schultern-fallen","n":"Schultern fallen lassen","c":"ent","p":"ab","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · SITZEND","t":"Einatmen und die Schultern maximal zu den Ohren ziehen, kurz halten. Ausatmen und komplett fallen lassen. Im Atemtakt weiter, bis die Zeit abgelaufen ist.","tip":"Der Kontrast macht Restspannung sichtbar.","m":"oia"},{"id":"figure-four-sitzend","n":"Gesäßdehnung im Sitzen","c":"dehn","p":"un","d":80,"s":true,"need":"Stuhl","mat":false,"band":false,"sub":"HÜFTE · SITZEND · STUHL","t":"Einen Knöchel auf das andere Knie legen, Knie sinken lassen. Mit geradem Rücken aus der Hüfte nach vorn neigen, bis es im Gesäß zieht, und halten. Beim Signal die Seite wechseln.","tip":"Rücken bleibt lang – beugen aus der Hüfte, nicht aus der Wirbelsäule.","m":"a"},{"id":"schulter-schwimmen","n":"Rückenschwimmen im Stand","c":"mob","p":"ob","d":65,"s":false,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · STEHEND","t":"Arme abwechselnd groß rückwärts kreisen wie beim Rückenkraulen, ruhig und weit, bis die Zeit abgelaufen ist.","tip":"Brustkorb bleibt lang, Rippen nicht nach vorne schieben.","m":"oai"},{"id":"band-rudern","n":"Rudern mit Band","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":false,"band":true,"sub":"NACKEN & SCHULTERN · SITZEND","t":"Das Band um die Fußsohlen legen und die Enden greifen, Rücken lang. Die Ellenbogen eng am Körper nach hinten ziehen, kurz halten, langsam nachgeben. Im Takt weiter.","tip":"Schulterblätter zuerst, dann die Arme.","m":"o"},{"id":"band-bizeps","n":"Bizepscurl mit Band","c":"kraft","p":"kr","d":50,"s":false,"need":"","mat":false,"band":true,"sub":"ARME & HÄNDE · STEHEND","t":"Auf die Mitte des Bandes stellen, die Enden mit hängenden Armen greifen. Gegen den Zug beugen, oben kurz halten, langsam ablassen. Im Takt weiter.","tip":"Die Ellenbogen bleiben an der Seite stehen.","m":"o"},{"id":"band-aussenrotation","n":"Außenrotation mit Band","c":"kraft","p":"kr","d":70,"s":true,"need":"","mat":false,"band":true,"sub":"NACKEN & SCHULTERN · STEHEND","t":"Oberarm eng am Körper, Ellenbogen im rechten Winkel. Den Unterarm gegen den Zug des Bandes nach außen drehen, langsam zurückführen. Beim Signal die Seite wechseln.","tip":"Der Ellenbogen bleibt am Körper, als klemme ein Buch darunter.","m":"o"},{"id":"band-schulterzug","n":"Schulterzug mit Band","c":"mob","p":"ob","d":45,"s":false,"need":"","mat":false,"band":true,"sub":"NACKEN & SCHULTERN · STEHEND","t":"Das Band weit greifen und mit gestreckten Armen langsam über den Kopf nach hinten und wieder nach vorn führen. Im Takt weiter.","tip":"Lieber weiter greifen als die Ellenbogen beugen.","m":"oia"},{"id":"taube","n":"Taubenstellung","c":"dehn","p":"de","d":80,"s":true,"need":"","mat":true,"band":false,"sub":"HÜFTE · AM BODEN","t":"Aus dem Vierfüßler ein Knie nach vorn hinter das Handgelenk setzen, das andere Bein lang nach hinten. Oberkörper aufrecht oder über das vordere Bein ablegen. Halten und ruhig atmen. Beim Signal die Seite wechseln.","tip":"Wenn es im Knie zieht, das vordere Schienbein flacher stellen.","m":"oia"},{"id":"band-pull-apart","n":"Band auseinanderziehen","c":"kraft","p":"kr","d":50,"s":false,"need":"","mat":false,"band":true,"sub":"NACKEN & SCHULTERN · STEHEND","t":"Das Band schulterbreit greifen, Arme lang vor der Brust. Die Arme zur Seite öffnen, bis das Band die Brust berührt, Schulterblätter zusammenziehen, langsam zurück. Im Takt weiter.","tip":"Ellenbogen bleiben gestreckt, die Schultern sinken nach unten.","m":"o"},{"id":"band-pallof","n":"Pallof-Press","c":"kraft","p":"kr","d":80,"s":true,"need":"","mat":false,"band":true,"sub":"RUMPF · STEHEND","t":"Das Band seitlich auf Brusthöhe befestigen, etwa an einer Türklinke, und mit beiden Händen vor der Brust halten. Die Arme nach vorn strecken, ohne dass der Oberkörper sich dreht, zurückführen. Beim Signal die Seite wechseln.","tip":"Die Übung passiert im Rumpf, nicht in den Armen: nichts darf sich drehen.","m":"oi"},{"id":"band-trizeps","n":"Trizepsdrücken mit Band","c":"kraft","p":"kr","d":70,"s":true,"need":"","mat":false,"band":true,"sub":"ARME & HÄNDE · STEHEND","t":"Ein Bandende hinter dem Rücken festhalten, das andere mit der oberen Hand über dem Kopf. Den Arm gegen den Zug strecken, langsam beugen. Beim Signal die Seite wechseln.","tip":"Der Oberarm bleibt senkrecht, nur der Unterarm bewegt sich.","m":"o"},{"id":"bws-rotation-seitlage","n":"Brustkorböffnung in Seitlage","c":"mob","p":"ob","d":90,"s":true,"need":"","mat":true,"band":false,"sub":"BRUSTWIRBELSÄULE · AM BODEN","t":"Seitlage, Knie angewinkelt vor dem Körper, Arme gestreckt übereinander. Den oberen Arm groß über den Körper zur Gegenseite öffnen, der Blick folgt der Hand. Kurz halten, zurückführen, wiederholen. Beim Signal die Seite wechseln.","tip":"Die Knie bleiben liegen – die Drehung kommt aus dem Brustkorb.","m":"oia"},{"id":"kindhaltung","n":"Kindhaltung","c":"dehn","p":"de","d":60,"s":false,"need":"","mat":true,"band":false,"sub":"BRUSTWIRBELSÄULE · AM BODEN","t":"Aus dem Vierfüßler das Gesäß zu den Fersen schieben, Arme lang nach vorn, Stirn ablegen. Ruhig atmen und halten, mit jedem Ausatmen etwas mehr sinken lassen.","tip":"Knie ruhig weiter auseinander, wenn der Bauch im Weg ist.","m":"oia"},{"id":"band-abduktion","n":"Bein zur Seite gegen das Band","c":"kraft","p":"kr","d":70,"s":true,"need":"","mat":false,"band":true,"sub":"HÜFTE · STEHEND","t":"Das Band um die Knöchel legen, eine Hand stützt sich ab. Das äußere Bein gestreckt zur Seite führen, kurz halten, langsam zurück. Beim Signal die Seite wechseln.","tip":"Das Becken bleibt gerade — nicht zur Seite kippen, um weiter zu kommen.","m":"o"},{"id":"band-seitschritt","n":"Seitschritte mit Band","c":"kraft","p":"kr","d":60,"s":false,"need":"","mat":false,"band":true,"sub":"HÜFTE · STEHEND","t":"Das Band um die Knöchel legen, leicht in die Knie gehen. Seitwärts gehen, ohne die Spannung zu verlieren: einige Schritte in die eine Richtung, dann zurück. Im Takt weiter.","tip":"Das Band gehört an die Knöchel, nicht über die Knie — tiefer sitzt, wirkt mehr. Oberkörper bleibt aufrecht.","m":"oi"},{"id":"bird-dog","n":"Bird Dog","c":"kraft","p":"kr","d":80,"s":true,"need":"","mat":true,"band":false,"sub":"RUMPF · AM BODEN","t":"Vierfüßler. Einen Arm nach vorn und das gegenüberliegende Bein nach hinten strecken, bis beide in einer Linie mit dem Rumpf sind. Kurz halten, absetzen, wiederholen. Beim Signal die Seite wechseln.","tip":"Becken bleibt waagerecht – ein Glas Wasser auf dem Rücken dürfte nicht kippen.","m":"o"},{"id":"superman","n":"Rückenstrecker in Bauchlage","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":true,"band":false,"sub":"RUMPF · AM BODEN","t":"Bauchlage, Arme lang nach vorn. Arme, Brust und Beine gleichzeitig wenige Zentimeter anheben, kurz halten, ablegen. Im Takt weiter.","tip":"Blick bleibt zum Boden, der Nacken lang.","m":"oi"},{"id":"sphinx","n":"Sphinx","c":"dehn","p":"de","d":55,"s":false,"need":"","mat":true,"band":false,"sub":"BRUSTWIRBELSÄULE · AM BODEN","t":"Bauchlage, Unterarme parallel, Ellenbogen unter den Schultern. Brustbein nach vorn und oben schieben, Schultern von den Ohren weg ziehen. Ruhig atmen und halten.","tip":"Gegenbewegung zum Rundrücken. Gesäß locker lassen.","m":"oia"},{"id":"knie-zur-brust","n":"Knie zur Brust","c":"ent","p":"ab","d":65,"s":false,"need":"","mat":true,"band":false,"sub":"HÜFTE · AM BODEN","t":"Rückenlage, beide Knie zur Brust ziehen, Hände um die Schienbeine. Sanft vor und zurück wiegen und die Lendenwirbelsäule ausrollen. Ruhig atmen.","tip":"Kopf bleibt am Boden, Schultern locker.","m":"oia"},{"id":"hamstring-rueckenlage","n":"Beinrückseite in Rückenlage","c":"dehn","p":"de","d":80,"s":true,"need":"","mat":true,"band":false,"sub":"BEINE · AM BODEN","t":"Rückenlage, ein Bein gestreckt nach oben, Hände umfassen Oberschenkel oder Wade. Bein sanft zu dir ziehen, das andere bleibt am Boden. Halten. Beim Signal die Seite wechseln.","tip":"Rücken bleibt am Boden – lieber weniger weit ziehen.","m":"oia"},{"id":"brueckte-boden","n":"Beckenheben","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":true,"band":false,"sub":"HÜFTE · AM BODEN","t":"Rückenlage, Füße aufgestellt. Becken heben, bis Oberschenkel und Rumpf eine Linie bilden, zwei Sekunden oben halten, langsam absenken. Im Takt weiter.","tip":"Kraft aus dem Gesäß, nicht aus dem unteren Rücken.","m":"o"},{"id":"unterarm-dehnung","n":"Unterarm-Dehnung","c":"dehn","p":"de","d":80,"s":true,"need":"","mat":false,"band":false,"sub":"ARME & HÄNDE · SITZEND","t":"Einen Arm nach vorn strecken, Handfläche nach vorn wie ein Stoppschild. Mit der anderen Hand die Finger sanft zu dir ziehen. Nach der Hälfte den Handrücken nach vorn drehen und erneut ziehen. Beim Signal die Seite wechseln.","tip":"Direktes Gegenmittel gegen Maus-Arm.","m":"o"},{"id":"katze-kuh-vierfuessler","n":"Katze-Kuh im Vierfüßler","c":"mob","p":"ob","d":75,"s":false,"need":"","mat":true,"band":false,"sub":"BRUSTWIRBELSÄULE · AM BODEN","t":"Vierfüßler, Hände unter den Schultern, Knie unter der Hüfte. Einatmen: Brustbein vor, Blick leicht hoch. Ausatmen: Rücken rund, Kinn zur Brust. Im Atemtakt weiter, bis die Zeit abgelaufen ist.","tip":"Größere Bewegungsbahn als die sitzende Variante, weil das Becken frei ist.","m":"oi"},{"id":"unterarmstuetz","n":"Unterarmstütz","c":"kraft","p":"kr","d":50,"s":false,"need":"","mat":true,"band":false,"sub":"RUMPF · AM BODEN","t":"Unterarmstütz, Ellenbogen unter den Schultern, Körper in einer Linie. Halten und ruhig atmen. Alternativ auf den Knien.","tip":"Lieber kürzer sauber als lange mit Durchhängen.","m":"i"},{"id":"huefte-90-90","n":"90/90-Hüftwechsel","c":"mob","p":"un","d":80,"s":false,"need":"","mat":true,"band":false,"sub":"HÜFTE · AM BODEN","t":"Aufrecht auf dem Boden sitzen, beide Knie im rechten Winkel: ein Bein vor dem Körper, eines zur Seite. Beide Knie langsam auf die andere Seite kippen, kurz aufrichten, zurück. Im Takt weiter, bis die Zeit abgelaufen ist.","tip":"Die Innen- und Außenrotation der Hüfte, die beim Sitzen komplett fehlt.","m":"oia"},{"id":"beinpendel","n":"Beinpendel","c":"mob","p":"un","d":70,"s":true,"need":"Tisch","mat":false,"band":false,"sub":"HÜFTE · STEHEND · TISCH","t":"Mit einer Hand am Tisch abstützen. Das freie Bein locker vor und zurück pendeln lassen, nach der Hälfte seitlich vor dem Körper kreuzen. Beim Signal die Seite wechseln.","tip":"Pendeln lassen, nicht mit Kraft schwingen.","m":"oai"},{"id":"dead-bug","n":"Dead Bug","c":"kraft","p":"kr","d":65,"s":false,"need":"","mat":true,"band":false,"sub":"RUMPF · AM BODEN","t":"Rückenlage, Arme senkrecht nach oben, Knie über der Hüfte im rechten Winkel. Einen Arm und das gegenüberliegende Bein langsam absenken, zurückführen, dann die andere Seite. Im Takt weiter.","tip":"Der untere Rücken bleibt am Boden. Sobald er abhebt, weniger weit absenken.","m":""},{"id":"bws-rotation-stuhl","n":"Rumpfdrehung am Stuhl","c":"mob","p":"ob","d":80,"s":true,"need":"Stuhl","mat":false,"band":false,"sub":"BRUSTWIRBELSÄULE · SITZEND · STUHL","t":"Aufrecht sitzen, Füße fest am Boden. Mit beiden Händen die Stuhllehne greifen und den Oberkörper zur Seite drehen. Halten und mit jedem Ausatmen minimal weiter drehen. Beim Signal die Seite wechseln.","tip":"Drehung aus dem Brustkorb, Becken bleibt gerade nach vorn.","m":"oia"},{"id":"sprinter","n":"Kniehebelauf","c":"kraft","p":"kr","d":60,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Am Platz laufen, Knie bis auf Hüfthöhe, Arme kräftig mitschwingen. Zügiges Tempo halten, bis die Zeit abgelaufen ist.","tip":"Auf den Fußballen bleiben, Oberkörper aufrecht.","m":"ia"},{"id":"hocksprung","n":"Hocksprünge","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"In die Kniebeuge absenken, explosiv nach oben abspringen, weich in die nächste Beuge landen. Im Takt weiter.","tip":"Landung abfedern: erst Fußballen, dann Ferse, dann beugen.","m":"ia"},{"id":"hampelmann","n":"Hampelmann","c":"kraft","p":"kr","d":60,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Aus dem Stand Arme und Beine gleichzeitig öffnen und schließen. Locker auf den Fußballen landen, gleichmäßiger Takt, bis die Zeit abgelaufen ist.","tip":"Weich landen, Knie bleiben locker.","m":"i"},{"id":"bergsteiger","n":"Bergsteiger","c":"kraft","p":"kr","d":60,"s":false,"need":"","mat":true,"band":false,"sub":"RUMPF · AM BODEN","t":"Im Liegestütz Position, Rumpf fest. Abwechselnd ein Knie zügig zur Brust ziehen und wieder zurück. Gleichmäßiger Takt.","tip":"Die Hüfte bleibt tief, sie darf nicht auf und ab wippen.","m":"ia"},{"id":"klappmesser","n":"Klappmesser","c":"kraft","p":"kr","d":50,"s":false,"need":"","mat":true,"band":false,"sub":"RUMPF · AM BODEN","t":"Rückenlage, Arme über dem Kopf. Beine und Oberkörper gleichzeitig anheben, Hände Richtung Füße führen, kontrolliert wieder ablegen. Im Takt weiter.","tip":"Kein Schwung aus den Armen — die Bauchmuskeln machen die Arbeit.","m":"ia"},{"id":"stuhl-step-up","n":"Aufsteigen auf den Stuhl","c":"kraft","p":"kr","d":80,"s":true,"need":"Stuhl","mat":false,"band":false,"sub":"BEINE · STEHEND · STUHL","t":"Einen Fuß mittig auf die Sitzfläche, über das Standbein nach oben drücken, kontrolliert wieder absteigen. Beim Signal die Seite wechseln.","tip":"Nur ein stabiler Stuhl. Die Kraft kommt aus dem oberen Bein, nicht aus dem Absprung.","m":"ia"},{"id":"skater-spruenge","n":"Skater-Sprünge","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Seitlich von einem Bein auf das andere springen, das hintere Bein kreuzt dahinter aus. Weich landen und direkt weiter, im gleichmäßigen Takt.","tip":"Der Sprung geht zur Seite, nicht nach oben. Knie zeigt über den Fuß.","m":"ia"},{"id":"sumo-kniebeuge","n":"Sumo-Kniebeuge","c":"kraft","p":"kr","d":65,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Weiter Stand, Fußspitzen deutlich nach außen. Tief absenken, unten kurz halten, dann kräftig hochdrücken. Im Takt weiter.","tip":"Knie nach außen schieben, Oberkörper bleibt senkrecht.","m":"i"},{"id":"ausfallschritt-gehend","n":"Gehende Ausfallschritte","c":"kraft","p":"kr","d":65,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Abwechselnd nach vorn ausfallen, hinteres Knie tief absenken, dann das hintere Bein nachziehen und direkt weiter. Zwei Schritte vor, zwei zurück, wenn der Platz knapp ist.","tip":"Oberkörper aufrecht, Rumpf fest.","m":"i"},{"id":"kniebeuge-tief","n":"Tiefe Kniebeuge","c":"kraft","p":"kr","d":65,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Hüftbreiter Stand, Fußspitzen leicht nach außen. So tief beugen, wie es ohne runden Rücken geht, dann kräftig hochdrücken. Im Takt weiter.","tip":"Ferse bleibt am Boden, Knie folgen den Fußspitzen.","m":"i"},{"id":"seilspringen-ohne-seil","n":"Seilspringen ohne Seil","c":"kraft","p":"kr","d":60,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Kleine, schnelle Sprünge auf den Fußballen, Hände kreisen seitlich mit, als führten sie ein Seil. Gleichmäßiger Takt.","tip":"Nur wenige Zentimeter hoch — die Frequenz macht die Arbeit.","m":"ia"},{"id":"hollow-hold","n":"Bananenhalt","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":true,"band":false,"sub":"RUMPF · AM BODEN","t":"Rückenlage, Arme über den Kopf, Beine gestreckt. Schultern und Fersen wenige Zentimeter anheben und halten. Wird der Rücken hohl, Beine höher nehmen.","tip":"Der untere Rücken bleibt fest am Boden — daran misst sich alles.","m":"ia"},{"id":"dips-stuhl","n":"Trizeps-Dips am Stuhl","c":"kraft","p":"kr","d":60,"s":false,"need":"Stuhl","mat":false,"band":false,"sub":"ARME & HÄNDE · SITZEND · STUHL","t":"Hände auf die Stuhlkante neben dem Gesäß, Gesäß davor absetzen. Ellenbogen nach hinten beugen, absenken, wieder hochdrücken. Im Takt weiter.","tip":"Ellenbogen zeigen nach hinten, nicht nach außen.","m":"ia"},{"id":"bulgarian-split-squat","n":"Bulgarische Kniebeuge","c":"kraft","p":"kr","d":90,"s":true,"need":"Stuhl","mat":false,"band":false,"sub":"BEINE · STEHEND · STUHL","t":"Einen Fußrist hinter dir auf die Sitzfläche legen, vorderes Bein einen großen Schritt vor. Absenken, bis das hintere Knie fast den Boden berührt, wieder hoch. Beim Signal die Seite wechseln.","tip":"Das Gewicht bleibt auf dem vorderen Bein.","m":"ia"},{"id":"liegestuetz-boden","n":"Liegestütz","c":"kraft","p":"kr","d":60,"s":false,"need":"","mat":true,"band":false,"sub":"ARME & HÄNDE · AM BODEN","t":"Hände etwas breiter als schulterbreit, Körper in einer Linie. Absenken, bis die Brust fast den Boden berührt, kräftig hochdrücken. Im Takt weiter, notfalls auf den Knien.","tip":"Ellenbogen etwa 45 Grad am Körper, nicht seitlich abgespreizt.","m":"ia"},{"id":"seitstuetz","n":"Seitstütz","c":"kraft","p":"kr","d":80,"s":true,"need":"","mat":true,"band":false,"sub":"RUMPF · AM BODEN","t":"Auf dem Unterarm in die Seitlage, Ellenbogen unter der Schulter, Körper in einer Linie. Hüfte anheben und halten. Beim Signal die Seite wechseln.","tip":"Hüfte nach oben schieben, nicht nach hinten kippen.","m":"ia"},{"id":"pike-liegestuetz","n":"Pike-Liegestütz","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":true,"band":false,"sub":"NACKEN & SCHULTERN · AM BODEN","t":"Aus dem Liegestütz die Hüfte hoch schieben, bis der Körper ein umgekehrtes V bildet. Den Kopf zwischen den Händen absenken und wieder hochdrücken. Im Takt weiter.","tip":"Trifft die Schultern, nicht die Brust — je steiler, desto schwerer.","m":"ia"},{"id":"burpee-liegestuetz","n":"Burpee mit Liegestütz","c":"kraft","p":"kr","d":65,"s":false,"need":"","mat":false,"band":false,"sub":"RUMPF · STEHEND","t":"Wie der Burpee, aber unten kommt ein vollständiger Liegestütz dazu, bevor die Beine wieder herankommen. Im Takt weiter, so lange es sauber geht.","tip":"Lieber langsamer und vollständig als schnell und halb.","m":"a"},{"id":"seitstuetz-heben","n":"Seitstütz mit Beinheben","c":"kraft","p":"kr","d":90,"s":true,"need":"","mat":true,"band":false,"sub":"RUMPF · AM BODEN","t":"Im Seitstütz das obere Bein langsam anheben und wieder senken, ohne dass die Hüfte absinkt. Beim Signal die Seite wechseln.","tip":"Die Hüfte bleibt oben — das ist schwerer als das Bein.","m":"a"},{"id":"sprung-ausfallschritt","n":"Sprung-Ausfallschritte","c":"kraft","p":"kr","d":55,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Aus dem Ausfallschritt abspringen, in der Luft die Beine wechseln, weich in den nächsten Ausfallschritt landen. Im Takt weiter.","tip":"Weich landen, hinteres Knie tief. Wird es unsauber, ohne Sprung weiterwechseln.","m":"a"},{"id":"handstand-wand","n":"Handstand an der Wand","c":"kraft","p":"kr","d":55,"s":false,"need":"Wand oder Türrahmen","mat":true,"band":false,"sub":"NACKEN & SCHULTERN · AM BODEN · WAND ODER TÜRRAHMEN","t":"Mit den Füßen an der Wand hochlaufen, bis der Körper nahezu senkrecht steht. Schultern über den Händen, halten und ruhig atmen. Kontrolliert wieder herunterlaufen.","tip":"Rumpf fest, Rippen geschlossen. Bei Schwindel sofort abbrechen.","m":"a"},{"id":"einbeinige-kniebeuge","n":"Einbeinige Kniebeuge am Stuhl","c":"kraft","p":"kr","d":90,"s":true,"need":"Stuhl","mat":false,"band":false,"sub":"BEINE · STEHEND · STUHL","t":"Mit dem Rücken zum Stuhl auf einem Bein stehen, das andere gestreckt nach vorn. Kontrolliert bis zur Sitzfläche absenken, kurz berühren, wieder hochdrücken. Beim Signal die Seite wechseln.","tip":"Nicht fallen lassen — der Weg nach unten ist die Übung.","m":"a"},{"id":"burpee","n":"Burpee","c":"kraft","p":"kr","d":60,"s":false,"need":"","mat":false,"band":false,"sub":"RUMPF · STEHEND","t":"Aus dem Stand in die Hocke, Hände aufsetzen, Beine nach hinten strecken, wieder heranziehen, aufstehen. Im gleichmäßigen Takt weiter.","tip":"Rumpf fest, wenn die Beine nach hinten gehen — die Hüfte hängt nicht durch.","m":"a"},{"id":"vorbeuge-locker","n":"Lockere Vorbeuge","c":"ent","p":"ab","d":60,"s":false,"need":"","mat":false,"band":false,"sub":"BRUSTWIRBELSÄULE · STEHEND","t":"Füße hüftbreit, Knie leicht gebeugt, Oberkörper Wirbel für Wirbel nach unten rollen. Kopf und Arme hängen lassen und ruhig atmen. Kurz vor Ende langsam wieder aufrollen.","tip":"Kopf kommt zuletzt hoch.","m":"ai"},{"id":"schulterkreisen-gross","n":"Großes Schulterkreisen","c":"akt","p":"an","d":65,"s":false,"need":"","mat":false,"band":false,"sub":"NACKEN & SCHULTERN · STEHEND","t":"Schultern langsam und groß nach hinten kreisen, Arme hängen locker. Nach der Hälfte der Zeit die Richtung wechseln.","tip":"Größtmöglicher Kreis, kleinstmögliche Anstrengung.","m":"i"},{"id":"wadenheben","n":"Wadenheben","c":"kraft","p":"kr","d":50,"s":false,"need":"","mat":false,"band":false,"sub":"BEINE · STEHEND","t":"Hüftbreiter Stand, langsam auf die Fußballen hoch, oben eine Sekunde halten, in drei Sekunden absenken. Im Takt weiter, bis die Zeit abgelaufen ist.","tip":"Bei Bedarf mit einem Finger an der Wand stabilisieren.","m":"o"},{"id":"bizeps-wand","n":"Bizeps an der Wand dehnen","c":"dehn","p":"de","d":70,"s":true,"need":"Wand oder Türrahmen","mat":false,"band":false,"sub":"ARME & HÄNDE · STEHEND · WAND ODER TÜRRAHMEN","t":"Mit der Handfläche seitlich an der Wand, Arm gestreckt, Finger nach hinten. Den Oberkörper langsam von der Wand wegdrehen, bis es vorn am Arm zieht. Halten. Beim Signal die Seite wechseln.","tip":"Vorsichtig herantasten — die Schulter mag keinen Zug.","m":"oa"}];
+
+
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+pad(s%60)};
+const dkey=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=dkey();
+const dayDiff=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+
+let S={tier:0,mat:false,band:false,last:{},days:[],total:0,roll:{d:'',n:0}};
+try{Object.assign(S,JSON.parse(localStorage.getItem('bewegtePause')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('bewegtePause',JSON.stringify(S))}catch(e){}};
+if(S.roll.d!==today)S.roll={d:today,n:0};
+
+$('sub').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
+function stats(){
+  const set=new Set(S.days);let n=0,d=new Date();
+  if(!set.has(dkey(d)))d.setDate(d.getDate()-1);
+  while(set.has(dkey(d))){n++;d.setDate(d.getDate()-1)}
+  $('stStreak').textContent=n;$('stTotal').textContent=S.total;
+}
+
+// --- Zufall mit Tages-Seed ---
+function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+  return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}}
+
+function buildPlan(){
+  const T=TIERS[S.tier],r=rng(today+'|'+S.tier+'|'+S.mat+S.band+'|'+S.roll.n);
+  const ok=e=>(!e.mat||S.mat)&&(!e.band||S.band);
+  const plan=[];
+  for(const p of ['an','ob','un','kr','de','ab']){
+    let pool=EX.filter(e=>e.p===p&&ok(e));
+    if(p==='kr'){const lv=pool.filter(e=>!e.m?S.tier===0:e.m.includes(T.mk));if(lv.length>=T.tpl.kr)pool=lv}
+    for(let k=0;k<T.tpl[p]&&pool.length;k++){
+      const w=pool.map(e=>{const age=S.last[e.id]?Math.min(dayDiff(S.last[e.id],today),30):31;return 1+age});
+      let x=r()*w.reduce((a,b)=>a+b,0),j=0;while((x-=w[j])>0&&j<pool.length-1)j++;
+      plan.push({...pool[j]});pool.splice(j,1);
+    }
+  }
+  // Kräftigung mischen, Bodenübungen zusammenhalten
+  const kr=plan.filter(e=>e.p==='kr').sort((a,b)=>a.mat-b.mat||r()-.5);
+  let ki=0;plan.forEach((e,i)=>{if(e.p==='kr')plan[i]=kr[ki++]});
+  // Zeiten auf Zielminuten skalieren
+  const target=T.min*60,len=e=>e.d*(e.s?2:1);
+  const f=target/plan.reduce((a,e)=>a+len(e),0);
+  plan.forEach(e=>e.d=Math.max(20,Math.round(e.d*f/5)*5));
+  let diff=target-plan.reduce((a,e)=>a+len(e),0);
+  for(let g=0;diff&&g<200;g++){const e=plan[g%plan.length];if(e.s&&Math.abs(diff)<10)continue;const st=Math.sign(diff)*5;if(e.d+st<20)continue;e.d+=st;diff-=st*(e.s?2:1)}
+  return plan;
+}
+
+// --- Ansichten ---
+const views=['vPick','vPlan','vRun','vDone'];
+function show(v){views.forEach(x=>$(x).hidden=x!==v);document.body.style.setProperty('--c',`var(--t${S.tier})`);scrollTo(0,0)}
+function renderTiers(){
+  $('tiers').innerHTML=TIERS.map((t,i)=>`<button class="tier" style="--c:var(--t${i})" aria-pressed="${S.tier===i}" data-i="${i}">
+   <div class="top">${t.n}<span class="tag">Gewählt</span></div><div class="body"><div class="desc">${t.d}</div>
+   <div class="min">${t.min}<small>Minuten</small></div>
+   ${['Intensität','Schweiß','Kraftübungen'].map((l,k)=>`<div class="meter">${l}<i style="--w:${t.m[k]}%"></i></div>`).join('')}</div></button>`).join('');
+  $('eqMat').checked=S.mat;$('eqBand').checked=S.band;
+  $('toPlan').textContent=TIERS[S.tier].n+' – Plan ansehen';
+  document.body.style.setProperty('--c',`var(--t${S.tier})`);
+}
+$('tiers').onclick=e=>{const b=e.target.closest('.tier');if(!b)return;S.tier=+b.dataset.i;save();renderTiers()};
+$('eqMat').onchange=e=>{S.mat=e.target.checked;save()};$('eqBand').onchange=e=>{S.band=e.target.checked;save()};
+
+const needs=e=>[e.need,e.mat&&'Bodenmatte',e.band&&'Gymnastikband'].filter(Boolean);
+let plan=[];
+function renderPlan(){
+  plan=buildPlan();const T=TIERS[S.tier];
+  $('planH').innerHTML=`Plan für heute <span>· ${T.min}:00 min · ${plan.length} Übungen</span>`;
+  $('back').textContent=T.n+' · Stufe wechseln';
+  $('list').innerHTML=plan.map((e,i)=>`<li class="item" style="--k:var(--${e.c})"><div class="n">${i+1}</div><div class="thumb"><img src="img/${e.id}.webp" alt="" loading="lazy"></div><div><h3>${e.n}</h3><div class="sb">${e.sub}</div>
+   <div class="pills"><span class="pill k">${CAT[e.c]}</span><span class="pill">${fmt(e.d)}${e.s?' je Seite':''}</span>${needs(e).map(x=>`<span class="pill">Braucht: ${x}</span>`).join('')}</div>
+   <p>${e.t}</p></div></li>`).join('');
+}
+$('toPlan').onclick=()=>{renderPlan();show('vPlan')};
+$('back').onclick=()=>{renderTiers();show('vPick')};
+$('reroll').onclick=()=>{S.roll.n++;save();renderPlan()};
+
+// --- Ton ---
+let ac;
+function beep(f=880,dur=.12,n=1){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();for(let k=0;k<n;k++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+k*.18;
+  o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.start(t);o.stop(t+dur+.02)}}catch(e){}}
+
+// --- Training ---
+const READY=10,C=2*Math.PI*52;$('arc').style.strokeDasharray=C;
+let R=null,tick=null,lock=null;
+function startRun(){R={i:0,ph:'ready',left:READY,dur:READY,paused:false,side:1,last:Date.now(),beeped:-1};beep(660,.1);
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}
+  show('vRun');figFor();draw();clearInterval(tick);tick=setInterval(loop,200)}
+function figFor(){const e=plan[R.i];$('figbox').innerHTML=`<img src="img/${e.id}.webp" alt="${e.n}">`}
+function setEx(i){if(i<0)i=0;if(i>=plan.length)return finish();R.i=i;R.ph='ready';R.left=R.dur=READY;R.side=1;R.beeped=-1;figFor();draw()}
+function loop(){
+  const now=Date.now(),dt=(now-R.last)/1000;R.last=now;if(R.paused)return;
+  R.left-=dt;const e=plan[R.i],sec=Math.ceil(R.left);
+  if(sec<=3&&sec>0&&sec!==R.beeped){R.beeped=sec;beep(R.ph==='ready'?660:520,.08)}
+  if(R.ph==='work'&&e.s&&R.side===1&&R.left<=e.d){R.side=2;beep(990,.1,2);flash()}
+  if(R.left<=0){
+    if(R.ph==='ready'){R.ph='work';R.left=R.dur=e.d*(e.s?2:1);R.beeped=-1;beep(990,.25);flash()}
+    else{S.last[e.id]=today;save();beep(780,.15,2);setEx(R.i+1);return}
+  }
+  draw();
+}
+function flash(){const r=$('ring');r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash')}
+function draw(){
+  const e=plan[R.i],run=$('vRun');run.style.setProperty('--k',`var(--${e.c})`);
+  $('ring').classList.toggle('ready',R.ph==='ready');
+  $('arc').style.strokeDashoffset=C*(1-Math.max(0,R.left)/R.dur);
+  $('rPos').textContent=`Übung ${R.i+1} von ${plan.length} · ${PHN[e.p]}`;
+  $('rCat').textContent=CAT[e.c];
+  $('rPh').textContent=R.paused?'Pause':R.ph==='ready'?'Fertigmachen':'Los';
+  $('rTm').textContent=fmt(R.ph==='work'&&e.s&&R.side===1?R.left-e.d:R.left);
+  $('rSd').textContent=R.ph==='ready'?'Anleitung lesen, Position einnehmen':e.s?`Seite ${R.side} von 2`:'';
+  $('rName').textContent=e.n;
+  $('rMeta').textContent=[e.sub,fmt(e.d)+(e.s?' je Seite':'')].join(' · ');
+  $('rDesc').textContent=e.t;$('rTip').textContent=e.tip;
+  const nx=plan[R.i+1];$('rNext').textContent=nx?'Danach: '+nx.n:'Danach: geschafft';
+  $('segs').innerHTML=plan.map((_,k)=>`<i class="${k<R.i?'d':k===R.i?'c':''}"></i>`).join('');
+  $('pause').textContent=R.paused?'Weiter':'Pause';
+  $('ready').disabled=R.ph!=='ready';$('ready').style.opacity=R.ph==='ready'?1:.4;
+  $('prev').disabled=R.i===0;
+}
+$('start').onclick=startRun;
+$('ready').onclick=()=>{if(R.ph==='ready'){R.left=0;R.paused=false;R.last=Date.now();loop()}};
+$('pause').onclick=()=>{R.paused=!R.paused;R.last=Date.now();draw()};
+$('skip').onclick=()=>setEx(R.i+1);
+$('prev').onclick=()=>setEx(R.i-1);
+function stop(){clearInterval(tick);try{lock&&lock.release()}catch(e){}lock=null}
+$('quit').onclick=()=>{stop();show('vPlan')};
+function finish(){stop();
+  if(!S.days.includes(today)){S.days.push(today);S.days=S.days.slice(-400)}S.total++;save();stats();beep(660,.15);setTimeout(()=>beep(990,.3),180);
+  $('dTxt').textContent=`${TIERS[S.tier].min} Minuten ${TIERS[S.tier].n} erledigt. Das war Pause Nummer ${S.total}.`;show('vDone')}
+$('home').onclick=()=>{renderTiers();show('vPick')};
+document.addEventListener('keydown',e=>{if($('vRun').hidden)return;if(e.code==='Space'){e.preventDefault();$('pause').click()}if(e.key==='ArrowRight')setEx(R.i+1);if(e.key==='ArrowLeft')setEx(R.i-1)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lock===null&&tick&&!$('vRun').hidden){try{navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}}});
+
+renderTiers();stats();show('vPick');
+}
+</script>
+</body>
+</html>
